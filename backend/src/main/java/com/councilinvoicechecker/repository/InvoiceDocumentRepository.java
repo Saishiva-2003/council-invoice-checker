@@ -1,13 +1,12 @@
 package com.councilinvoicechecker.repository;
 
-import java.util.Optional;
-
+import com.councilinvoicechecker.model.InvoiceDocument;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-import com.councilinvoicechecker.model.InvoiceDocument;
+import java.util.Optional;
 
 public interface InvoiceDocumentRepository extends JpaRepository<InvoiceDocument, Long> {
-	
-	Optional<InvoiceDocument> findByInvoiceId(Long invoiceId);
 
+    // The stored PDF/image for one invoice
+    Optional<InvoiceDocument> findByInvoiceId(Long invoiceId);
 }

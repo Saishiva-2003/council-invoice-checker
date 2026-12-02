@@ -1,18 +1,17 @@
 package com.councilinvoicechecker.repository;
 
-import java.math.BigDecimal;
-import java.time.LocalDate;
-import java.util.List;
-
+import com.councilinvoicechecker.enums.InvoiceStatus;
+import com.councilinvoicechecker.model.Invoice;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-import com.councilinvoicechecker.enums.InvoiceStatus;
-import com.councilinvoicechecker.model.Invoice;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
 
-public interface InvoiceRepository extends JpaRepository<Invoice, Long>{
-	
+public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
+
     // Duplicate check 1: exact same file uploaded before
     List<Invoice> findByFileHashAndIdNot(String fileHash, Long id);
 
@@ -20,14 +19,13 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long>{
     List<Invoice> findByVendorNameNormalizedAndInvoiceNumberIgnoreCaseAndIdNot(
             String vendorNameNormalized, String invoiceNumber, Long id);
 
-    // Duplicate check 3: same vendor + same amount within a date window (possible re-issued invoice)
+    // Duplicate check 3: same vendor + same amount within a date window
     List<Invoice> findByVendorNameNormalizedAndTotalAmountAndInvoiceDateBetweenAndIdNot(
             String vendorNameNormalized, BigDecimal totalAmount,
             LocalDate from, LocalDate to, Long id);
 
-    // List screen
+    // List screen, newest first
     Page<Invoice> findAllByOrderByCreatedAtDesc(Pageable pageable);
 
     Page<Invoice> findByStatusOrderByCreatedAtDesc(InvoiceStatus status, Pageable pageable);
-
 }
