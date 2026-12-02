@@ -22,6 +22,9 @@ public class GeminiInvoiceExtractionService implements InvoiceExtractionService 
     private static final Set<String> SUPPORTED_TYPES =
             Set.of("application/pdf", "image/png", "image/jpeg");
 
+    // Kept short on purpose: every extra instruction and every extra output field makes the AI slower.
+    // Date-format ambiguity and "is this value really on the document" are checked in Java
+    // (DateRule, EvidenceRule), so the AI is not asked to do them.
     private static final String SYSTEM_PROMPT = """
             You are a careful accounts-payable data extraction assistant for a UK city council.
             You read supplier invoices (PDFs, scans or photos) and return structured data.
@@ -33,9 +36,9 @@ public class GeminiInvoiceExtractionService implements InvoiceExtractionService 
                Credit notes use negative amounts.
             4. Dates: convert to yyyy-MM-dd AND also copy the date exactly as printed.
                This is a UK customer, so read numeric dates as day/month/year.
-               If a date like 03/04/2026 could also be month/day, add a warning saying so.
+               Do not add warnings about date format; the application checks that itself.
             5. Include every line item from every page, in order.
-            6. For each header field you fill in, add an evidence entry with the exact text you read it from.
+            6. Leave the evidence list empty.
             7. Add a warning for anything uncertain: blurry or handwritten text, crossed-out values,
                totals that do not seem to match, multiple possible invoice numbers.
             8. If the document is not an invoice (receipt, statement, letter), set documentType accordingly.
@@ -76,10 +79,10 @@ public class GeminiInvoiceExtractionService implements InvoiceExtractionService 
                     .messages(userMessage)
                     .call()
                     .content();
-            log.info("Gemini extraction finished in {} ms", System.currentTimeMillis() - start);
+            log.info("Gemini extraction ({}) finished in {} ms", modelName, System.currentTimeMillis() - start);
         } catch (Exception ex) {
             log.error("Gemini call failed", ex);
-            throw new AiExtractionException("The AI service could not process the file. Please try again.", ex);
+            throw new AiExtractionException(friendlyMessage(ex), ex);
         }
 
         if (rawResponse == null || rawResponse.isBlank()) {
@@ -93,5 +96,34 @@ public class GeminiInvoiceExtractionService implements InvoiceExtractionService 
             log.warn("Could not parse AI response: {}", rawResponse);
             throw new AiExtractionException("The AI response could not be read as invoice data.", ex, rawResponse);
         }
+    }
+
+    /** Turns provider errors into a message a clerk can act on. */
+    private static String friendlyMessage(Exception ex) {
+        String all = allMessages(ex);
+        if (all.contains("429") || all.contains("RESOURCE_EXHAUSTED")) {
+            return "The AI service limit was reached (free tier allows only a few requests per minute). "
+                    + "Wait a minute, then use 'Re-run AI'.";
+        }
+        if (all.contains("503") || all.contains("UNAVAILABLE")) {
+            return "The AI service is busy right now. Please use 'Re-run AI' in a minute.";
+        }
+        if (all.contains("401") || all.contains("403") || all.contains("API key")) {
+            return "The AI service rejected the API key. Please ask an administrator to check the configuration.";
+        }
+        if (all.contains("404") || all.contains("NOT_FOUND")) {
+            return "The configured AI model was not found. Please ask an administrator to check the model name.";
+        }
+        return "The AI service could not process the file. Please try again.";
+    }
+
+    /** Joins the messages of the exception and all its causes (the real reason is usually in a cause). */
+    private static String allMessages(Throwable t) {
+        StringBuilder sb = new StringBuilder();
+        while (t != null) {
+            sb.append(t.getMessage()).append(' ');
+            t = t.getCause();
+        }
+        return sb.toString();
     }
 }
