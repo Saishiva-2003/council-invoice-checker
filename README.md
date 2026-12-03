@@ -283,6 +283,4 @@ of the repository; and be able to explain every class without the tool.
 8. **Production hosting** with a paid AI tier or a UK/EU-hosted model, file storage outside the
    database, and a retention policy.
 
-## Demo: <link to a 3–5 minute video>
-
-_Video link to be added._
+## Demo link : https://drive.google.com/file/d/1vtEeMXNrhY2-fm0YB27zcxBpJml2vDPY/view?usp=sharing 
